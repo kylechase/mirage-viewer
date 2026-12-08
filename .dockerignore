@@ -1,0 +1,8 @@
+.git/
+.github/
+.venv/
+certs/
+models/
+__pycache__/
+*.pyc
+web/gallery/

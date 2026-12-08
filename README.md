@@ -41,6 +41,13 @@ mirage-vk serve --weights /path/to/cactus-mirage --bind 0.0.0.0:8090
 
 ### 2. Start `mirage-viewer`
 
+**Prebuilt container image (GHCR, published on `v*` git tags):**
+```bash
+docker run --rm -p 8443:8443 ghcr.io/kylechase/mirage-viewer:latest \
+  --host 0.0.0.0 --port 8443 --backend http://<helios-host>:18096
+```
+
+**Or run directly with Python 3:**
 ```bash
 cd ~/git/mirage-viewer
 python3 server.py --backend http://127.0.0.1:18096 --port 8443
