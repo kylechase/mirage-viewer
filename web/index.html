@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Mirage Live Scene Graph</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="stage" id="stage">
+      <video id="videoEl" autoplay playsinline muted></video>
+      <img id="photoEl" alt="Test frame">
+      <canvas id="overlayCanvas"></canvas>
+
+      <div class="empty-state" id="emptyState">
+        <h1>Mirage Live Scene Graph</h1>
+        <p>Stream your Linux webcam or Android phone camera to Helios (Arc B390 SYCL / Radeon 8060S HIP) for real-time open-vocabulary object identification, attributes, spatial relationships, 128×128 masks, and OCR.</p>
+        <div class="empty-actions">
+          <button class="btn primary" id="heroStartBtn">Start Camera</button>
+          <button class="btn" id="heroPhotoBtn">Test With Photo</button>
+          <button class="btn" id="heroSettingsBtn">Server Settings</button>
+        </div>
+      </div>
+
+      <!-- Top Telemetry HUD -->
+      <div class="hud-top">
+        <div class="hud-pills">
+          <div class="pill" id="backendPill" title="Vision backend connection status">
+            <span class="dot" id="statusDot"></span>
+            <select id="hudBackendSelect" class="hud-select" aria-label="Select vision server"></select>
+            <strong id="statusText" style="display:none">Checking…</strong>
+          </div>
+          <div class="pill">
+            <span>FPS</span>
+            <strong id="streamFps">0.0</strong>
+          </div>
+          <div class="pill">
+            <span>RTT</span>
+            <strong id="rttMs">—</strong>
+            <span>ms</span>
+          </div>
+          <div class="pill">
+            <span>Obj</span>
+            <strong id="objCount">0</strong>
+            <span>Rel</span>
+            <strong id="relCount">0</strong>
+            <span>Txt</span>
+            <strong id="txtCount">0</strong>
+          </div>
+        </div>
+        <div class="hud-pills">
+          <button class="btn small" id="openDrawerBtn" title="Settings & Scene Graph">Scene &amp; Settings</button>
+        </div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+
+      <!-- Bottom Quick Controls -->
+      <div class="hud-bottom">
+        <div class="scene-bar" id="sceneBar" style="display:none"></div>
+        <div class="watch-bar" id="watchBar" style="display:none">
+          <span class="watch-tag">Watch</span>
+          <input id="quickWatchInput" class="watch-input" type="text" placeholder="person, dog, bicycle, stop sign…" spellcheck="false" autocomplete="off">
+          <button class="btn small active" id="quickRelatedBtn" title="Also show objects connected by a relationship to a watched item">+ Related</button>
+          <button class="btn small" id="quickFastWatchBtn" title="Skip Scene Graph for high-FPS list-only matching (no relationships)">Fast</button>
+        </div>
+        <div class="control-bar">
+          <button class="btn primary" id="toggleCamBtn">Start Camera</button>
+          <button class="btn" id="flipCamBtn" title="Switch Front / Rear Camera">Flip</button>
+          <button class="btn" id="quickWatchBtn" title="Watch-List Only Mode: detect only items from your list (+ optional related)">Watch List</button>
+          <button class="btn active" id="quickSceneBtn" title="Toggle Native GPU Scene-Graph Decoder">Scene</button>
+          <button class="btn active" id="quickReasonBtn" title="Toggle <think> Reasoning (higher accuracy vs faster)">Think</button>
+          <button class="btn active" id="quickRelsBtn" title="Toggle Relationship Arrows">Relations</button>
+          <button class="btn active" id="quickMasksBtn" title="Toggle 128x128 Instance Masks">Masks</button>
+          <button class="btn" id="quickOcrBtn" title="Toggle CTC Latin OCR">OCR</button>
+          <button class="btn" id="freezeBtn" title="Pause / Resume frame updates">Freeze</button>
+          <button class="btn" id="photoBtn" title="Test a single image file">Photo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings & Scene Graph Drawer -->
+    <aside class="drawer" id="drawer" aria-label="Settings and Scene Graph">
+      <div class="drawer-header">
+        <h2>Mirage Scene Graph</h2>
+        <button class="btn small" id="closeDrawerBtn">Close</button>
+      </div>
+      <div class="drawer-body">
+        <div class="section">
+          <div class="section-title">Vision Server (Helios SYCL / HIP)</div>
+          <div class="preset-row" id="presetButtons"></div>
+          <div class="field">
+            <label for="backendInput">Backend URL</label>
+            <input id="backendInput" type="text" placeholder="http://127.0.0.1:18096" spellcheck="false" autocomplete="off">
+          </div>
+          <div class="field-row">
+            <button class="btn small primary" id="testBackendBtn">Test Connection</button>
+            <span class="val" id="backendDetail">—</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Native Mirage Scene-Graph Decoder (GPU)</div>
+          <div class="toggle-grid">
+            <label class="toggle-chip"><span>Scene Graph</span><input type="checkbox" id="optScene" checked></label>
+            <label class="toggle-chip"><span>&lt;think&gt; Mode</span><input type="checkbox" id="optReasoning" checked></label>
+            <label class="toggle-chip"><span>Draw Relations</span><input type="checkbox" id="optDrawRels" checked></label>
+            <label class="toggle-chip"><span>Show Attributes</span><input type="checkbox" id="optShowAttrs" checked></label>
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label for="maxTokRange">Max Scene Tokens</label>
+              <span class="val" id="maxTokVal">360</span>
+            </div>
+            <input id="maxTokRange" type="range" min="120" max="512" step="20" value="360">
+          </div>
+          <div class="field">
+            <label for="langSelect">Output Language</label>
+            <select id="langSelect">
+              <option value="en">English (en)</option>
+              <option value="es">Spanish (es)</option>
+              <option value="fr">French (fr)</option>
+              <option value="de">German (de)</option>
+              <option value="it">Italian (it)</option>
+              <option value="pt">Portuguese (pt)</option>
+              <option value="ja">Japanese (ja)</option>
+              <option value="ko">Korean (ko)</option>
+              <option value="zh">Chinese (zh)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Watch List Mode (List-Only + Optional Related)</div>
+          <div class="preset-row" id="watchPresets">
+            <button type="button" class="btn small" data-watch="person, dog, cat, car, truck, package, bicycle">Home / NVR</button>
+            <button type="button" class="btn small" data-watch="person, laptop, monitor, keyboard, phone, mug, chair, bottle">Office / Desk</button>
+            <button type="button" class="btn small" data-watch="stop sign, car, bus, truck, person, traffic light, bicycle">Road / Signs</button>
+            <button type="button" class="btn small" data-watch="dog, red bicycle">Dog + Red Bike</button>
+          </div>
+          <div class="field">
+            <label for="labelsInput">Items to detect (comma-separated; supports attributes like "red bicycle")</label>
+            <textarea id="labelsInput" rows="2" placeholder="e.g. person, dog, stop sign, red bicycle, car" spellcheck="false"></textarea>
+          </div>
+          <div class="toggle-grid">
+            <label class="toggle-chip"><span>Watch-List Only</span><input type="checkbox" id="optFilterLabels"></label>
+            <label class="toggle-chip"><span>Include Related</span><input type="checkbox" id="optIncludeRelated" checked></label>
+            <label class="toggle-chip"><span>SigLIP2 Fallback</span><input type="checkbox" id="optLabels" checked></label>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Camera &amp; Stream</div>
+          <div class="field">
+            <label for="cameraSelect">Camera Device</label>
+            <select id="cameraSelect">
+              <option value="">Default (Auto)</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label for="maxSideRange">Upload Max Dimension</label>
+              <span class="val" id="maxSideVal">512 px</span>
+            </div>
+            <input id="maxSideRange" type="range" min="320" max="768" step="64" value="512">
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label for="qualityRange">JPEG Quality</label>
+              <span class="val" id="qualityVal">0.80</span>
+            </div>
+            <input id="qualityRange" type="range" min="0.40" max="0.95" step="0.05" value="0.80">
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label for="inFlightRange">Pipelined In-Flight Frames</label>
+              <span class="val" id="inFlightVal">1</span>
+            </div>
+            <input id="inFlightRange" type="range" min="1" max="3" step="1" value="1">
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Detection &amp; Overlay</div>
+          <div class="toggle-grid">
+            <label class="toggle-chip"><span>Send Masks</span><input type="checkbox" id="optMasks" checked></label>
+            <label class="toggle-chip"><span>Send OCR</span><input type="checkbox" id="optOcr"></label>
+            <label class="toggle-chip"><span>Draw Boxes</span><input type="checkbox" id="optDrawBoxes" checked></label>
+            <label class="toggle-chip"><span>Draw Masks</span><input type="checkbox" id="optDrawMasks" checked></label>
+            <label class="toggle-chip"><span>Mirror Video</span><input type="checkbox" id="optMirror"></label>
+            <label class="toggle-chip"><span>Fill Screen</span><input type="checkbox" id="optCover"></label>
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label for="confRange">Object Confidence</label>
+              <span class="val" id="confVal">0.25</span>
+            </div>
+            <input id="confRange" type="range" min="0.10" max="0.90" step="0.01" value="0.25">
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label for="textConfRange">Text Confidence</label>
+              <span class="val" id="textConfVal">0.30</span>
+            </div>
+            <input id="textConfRange" type="range" min="0.10" max="0.90" step="0.05" value="0.30">
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Server Timing Breakdown</div>
+          <div class="timing-grid">
+            <div class="timing-card"><span>GPU Detect</span><strong id="tDet">—</strong></div>
+            <div class="timing-card"><span>GPU Masks</span><strong id="tMask">—</strong></div>
+            <div class="timing-card"><span>GPU Scene Decode</span><strong id="tScene">—</strong></div>
+            <div class="timing-card"><span>Decode Speed</span><strong id="tTokSec">—</strong></div>
+            <div class="timing-card"><span>CPU OCR</span><strong id="tOcr">—</strong></div>
+            <div class="timing-card"><span>Server FPS</span><strong id="tServerFps">—</strong></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Live Scene Graph, Relations &amp; Events</div>
+          <div class="det-list" id="detList">
+            <div class="meta">No detections yet.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <input type="file" id="fileInput" accept="image/*" hidden>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
